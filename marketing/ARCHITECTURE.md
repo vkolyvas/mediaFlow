@@ -36,6 +36,7 @@ lib/                   the engine
 | `vendor_snapshots` | the vendor facts a post was allowed to use, and when they were captured |
 | `metrics` | one performance snapshot per post per day |
 | `conversions` | registrations and enquiries, attributed to a campaign and a post |
+| `shorts` | one row per vendor short: the quiz, the scenes, the media, the state, the vendor snapshot, and who approved it |
 
 Two design points:
 
@@ -119,6 +120,23 @@ the best conversion per engagement gets more, the pillars that reached people
 and produced no registration get a different call to action rather than more
 of the same, and the reach pillar stays in the calendar even when it
 converts badly.
+
+### 8. The vendor shorts (`make-shorts.mjs`, `shorts-queue.mjs`)
+
+A second pipeline, and a separate one: a short is made for a **vendor**, who
+posts it on their own account. It does not go near Postiz and it never touches
+the calendar.
+
+The vendor's public profile goes in, and one Greek question with four answers
+comes out, narrated by Pocket TTS and drawn with the brand's own graphics.
+There is no photography, so nothing of the vendor's is republished. The
+narration is derived in code from the text the model wrote, and each scene
+lasts as long as its line takes to say, so the picture and the voice agree.
+
+The quiz goes through the same rules as a caption - no superlatives about a
+business, no ratings, no invented partnership - and it lands in `RENDERED`.
+Because the answer is the vendor's opinion and not ours, only an approval
+turns it into something they may post, and the approval records who gave it.
 
 ## The decisions, and why
 
