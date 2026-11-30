@@ -70,6 +70,8 @@ and the trap that must not be broken — is in `strategy/tracking.md`.
 | `npm run collect-conversions` | Pulls registrations and enquiries from the app and attributes them to the campaign that produced them. |
 | `npm run report` | The weekly report. Answers the five questions in `strategy/acquisition-strategy.md`. |
 | `npm run status` | The queue by state, what needs a human, and whether tracking is working. |
+| `npm run shorts` | Makes a vendor short - the "four choices" quiz, in Greek, with a voice over it. A 9:16 MP4 for the vendor to post on their own account. |
+| `npm run shorts:queue` | The approval queue for the shorts. A short states the vendor's own recommendation, so it is theirs to approve before anyone posts it. |
 
 ## What is in here
 
@@ -119,6 +121,38 @@ A validator enforces all three, and a human approves everything. See
 | `strategy/acquisition-strategy.md` | The funnel, the attribution, the weekly loop |
 | `strategy/tracking.md` | Where the tracking lives: Postiz vs the app vs this engine, the conversion types, the endpoint contract |
 | `infra/postiz/README.md` | The self-hosted Postiz, and its AGPL obligations |
+
+## Vendor shorts
+
+A short is a 9:16 video for a **vendor**, not for this account: it asks a
+question about their trade, offers four answers, and ends on the one they
+recommend. It is a marketing asset the vendor posts on their own Instagram,
+and the traffic comes back to their profile on WeddingWise.
+
+```
+vendor profile ──▶ one Greek question, four answers ──▶ Pocket TTS voice
+                    (the vendor's public data)              │
+                                                              ▼
+                                    9:16 MP4 ──▶ vendor approves ──▶ vendor posts it
+```
+
+```bash
+npm run shorts -- --candidates            # the claimed vendors a short can be made for
+npm run shorts -- --vendor <slug>          # make one
+npm run shorts -- --limit 3                # make three
+npm run shorts:queue                       # what is waiting
+npm run shorts:queue -- --approve <id> --by "Vendor Name"
+```
+
+The rule that shapes it: **the answer is the vendor's opinion, so the model
+does not get the last word.** The quiz is written from the vendor's public
+profile, checked against the same anti-fabrication rules the posts go through,
+and lands in `RENDERED` - waiting. Only an approval turns it into something
+the vendor may post, and the approval records who gave it.
+
+There is no photography. The frames are the brand's own graphics, so nothing of
+the vendor's is republished, and the only images the pipeline touches are
+none. The voice is Pocket TTS' Greek model, one voice for every short.
 
 ## The state machine
 

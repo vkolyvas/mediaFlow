@@ -114,6 +114,31 @@ CREATE TABLE IF NOT EXISTS conversions (
 
 CREATE INDEX IF NOT EXISTS idx_conversions_campaign ON conversions(campaign_id);
 CREATE INDEX IF NOT EXISTS idx_conversions_type ON conversions(type);
+
+-- A vendor short: the question, the four answers, the voice, the video.
+CREATE TABLE IF NOT EXISTS shorts (
+  id              TEXT PRIMARY KEY,
+  vendor_slug     TEXT NOT NULL,
+  vendor_name     TEXT NOT NULL,
+  category_slug   TEXT,
+  question        TEXT NOT NULL,
+  options         TEXT NOT NULL DEFAULT '[]',
+  answer_index    INTEGER NOT NULL DEFAULT 0,
+  explanation     TEXT NOT NULL DEFAULT '',
+  scenes          TEXT NOT NULL DEFAULT '[]',
+  state           TEXT NOT NULL DEFAULT 'DRAFT',
+  media           TEXT NOT NULL DEFAULT '[]',
+  duration        REAL,
+  vendor_snapshot TEXT NOT NULL DEFAULT '{}',
+  approved_by     TEXT,
+  approved_at     TEXT,
+  error           TEXT,
+  created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_shorts_state ON shorts(state);
+CREATE INDEX IF NOT EXISTS idx_shorts_vendor ON shorts(vendor_slug);
 `;
 
 let db;
@@ -313,6 +338,100 @@ export function listPosts(filter = {}) {
   }
   const sql = `SELECT * FROM posts ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY created_at DESC`;
   return all(sql, params).map(rowToPost);
+}
+
+/* ---------------------------------------------------------------- shorts */
+
+const SHORT_JSON_FIELDS = ['options', 'scenes', 'media', 'vendor_snapshot'];
+
+export function rowToShort(row) {
+  if (!row) return null;
+  const short = { ...row };
+  for (const [key, value] of Object.entries(row)) {
+    const camel = camelize(key);
+    if (camel !== key && short[camel] === undefined) short[camel] = value;
+  }
+  for (const field of SHORT_JSON_FIELDS) {
+    try {
+      short[field] = JSON.parse(short[field] || 'null');
+    } catch {
+      short[field] = null;
+    }
+  }
+  return short;
+}
+
+export function insertShort(short) {
+  run(
+    `INSERT INTO shorts (
+       id, vendor_slug, vendor_name, category_slug, question, options, answer_index,
+       explanation, scenes, state, media, duration, vendor_snapshot
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      short.id,
+      short.vendorSlug,
+      short.vendorName,
+      short.categorySlug || null,
+      short.question,
+      JSON.stringify(short.options || []),
+      short.answerIndex ?? 0,
+      short.explanation || '',
+      JSON.stringify(short.scenes || []),
+      short.state || 'DRAFT',
+      JSON.stringify(short.media || []),
+      short.duration ?? null,
+      JSON.stringify(short.vendorSnapshot || {}),
+    ],
+  );
+  return short.id;
+}
+
+export function updateShort(id, fields) {
+  const allowed = {
+    state: 'state',
+    question: 'question',
+    explanation: 'explanation',
+    answerIndex: 'answer_index',
+    categorySlug: 'category_slug',
+    duration: 'duration',
+    approvedBy: 'approved_by',
+    approvedAt: 'approved_at',
+    error: 'error',
+  };
+  const sets = [];
+  const params = [];
+  for (const [key, column] of Object.entries(allowed)) {
+    if (key in fields) {
+      sets.push(`${column} = ?`);
+      params.push(fields[key]);
+    }
+  }
+  for (const field of SHORT_JSON_FIELDS) {
+    if (field in fields) {
+      sets.push(`${field} = ?`);
+      params.push(JSON.stringify(fields[field]));
+    }
+  }
+  if (!sets.length) return;
+  sets.push("updated_at = datetime('now')");
+  params.push(id);
+  run(`UPDATE shorts SET ${sets.join(', ')} WHERE id = ?`, params);
+}
+
+export function getShort(id) {
+  return rowToShort(get('SELECT * FROM shorts WHERE id = ?', [id]));
+}
+
+export function listShorts(filter = {}) {
+  const where = [];
+  const params = [];
+  for (const [column, value] of Object.entries(filter)) {
+    if (value === undefined || value === null) continue;
+    where.push(`${column} = ?`);
+    params.push(value);
+  }
+  const sql = `SELECT * FROM shorts ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY created_at DESC`;
+  return all(sql, params).map(rowToShort);
 }
 
 /* --------------------------------------------------------------- events */

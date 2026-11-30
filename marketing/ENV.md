@@ -41,6 +41,17 @@ it. Copy `marketing/.env.example` to `marketing/.env` and fill it in.
 | `UTM_MEDIUM` | no | `social` | The `utm_medium` on every published link. |
 | `MARKETING_PUBLIC_URL` | no | `WW_SITE_URL` | The public base used in reports. |
 
+## Pocket TTS (the vendor shorts)
+
+| Variable | Required | Default | Notes |
+| --- | --- | --- | --- |
+| `POCKET_TTS_BIN` | for `shorts` | `pocket-tts` | The binary, from `pip install pocket-tts`. It must be on `PATH`. |
+| `POCKET_TTS_CONFIG` | no | `hf://myned-ai/pocket-tts-greek/greek.yaml` | The Greek model. Fetched from Hugging Face on the first run and cached in `~/.cache/huggingface` (about 420 MB). |
+| `POCKET_TTS_VOICE` | no | `hf://myned-ai/pocket-tts-greek/voices/katerina.wav` | The voice every short is spoken by. The model ships eight. |
+
+The Greek question mark has to survive into the text - the model was trained
+with it, and a plain `?` is read as a pause.
+
 ## How the tokens get created
 
 | Secret | Where |

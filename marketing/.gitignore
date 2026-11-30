@@ -9,6 +9,7 @@
 out/
 assets/generated/
 assets/rendered/
+assets/shorts/
 
 # Regenerated on every run
 content/calendar.json

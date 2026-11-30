@@ -163,7 +163,7 @@ export function usesGradient(post) {
   return sum % 5 === 0;
 }
 
-function pageShell({ size, gradient, body }) {
+export function pageShell({ size, gradient, body, extraCss = '' }) {
   const { width, height } = size;
   const background = gradient
     ? `linear-gradient(150deg, ${BRAND.rose} 0%, ${BRAND.gold} 100%)`
@@ -221,6 +221,7 @@ body {
 .foot .mark { font-family: var(--sans); font-weight: 600; color: ${gradient ? 'rgba(255,255,255,0.9)' : BRAND.slate600}; }
 .link { font-family: var(--sans); font-weight: 600; font-size: ${Math.round(width * 0.034)}px; color: ${gradient ? '#FFFFFF' : BRAND.rose}; word-break: break-all; }
 .counter { font-family: var(--serif); font-size: ${Math.round(width * 0.028)}px; color: ${gradient ? 'rgba(255,255,255,0.8)' : BRAND.gold}; }
+${extraCss}
 </style></head>
 <body>${body}</body></html>`;
 }
@@ -272,7 +273,7 @@ export function reelHtml(post, spec, options) {
  * is left to overflow rather than be shrunk into illegibility.
  */
 const FIT_SCRIPT = `() => {
-  const FLOORS = { headline: 48, body: 28, kicker: 24, link: 28 };
+  const FLOORS = { headline: 48, body: 28, kicker: 24, link: 28, caption: 30 };
   for (const el of document.querySelectorAll('[data-fit]')) {
     const box = el.parentElement;
     const style = getComputedStyle(el);
@@ -306,7 +307,7 @@ async function withBrowser(fn) {
 }
 
 /** Renders one HTML page to a PNG. */
-async function renderPng(html, outPath, { width, height }) {
+export async function renderPng(html, outPath, { width, height }) {
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   // The page has to be a real file: a data: URL cannot load a data-URL font
   // reliably, and Chromium blocks file:// subresources from a data: page.

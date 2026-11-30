@@ -19,6 +19,8 @@
     "collect-conversions": "node --env-file-if-exists=.env automation/collect-conversions.mjs",
     "report": "node --env-file-if-exists=.env automation/report.mjs",
     "status": "node --env-file-if-exists=.env automation/status.mjs",
+    "shorts": "node --env-file-if-exists=.env automation/make-shorts.mjs",
+    "shorts:queue": "node --env-file-if-exists=.env automation/shorts-queue.mjs",
     "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.mjs"
   },
   "dependencies": {

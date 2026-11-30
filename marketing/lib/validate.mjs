@@ -53,8 +53,10 @@ const ENDORSEMENT_PATTERNS = [
   /χορηγός/i,
 ];
 
+// A word boundary only exists next to an ASCII word character, so `\b` before
+// a Greek word never matches - the Greek branch has to stand on its own.
 const RATING_CLAIM =
-  /(\d+[.,]\d+)\s*(?:★|⭐|αστέρ\w*|stars?|\/\s*5\b|out of 5|εκ του 5)|\b(?:rating of|rated|rating|βαθμός|βαθμολογία)\D{0,15}(\d+[.,]\d+)/i;
+  /(\d+[.,]\d+)\s*(?:★|⭐|αστέρ\w*|stars?|\/\s*5\b|out of 5|εκ του 5)|(?:\b(?:rating of|rated|rating)|βαθμός|βαθμολογία)\D{0,15}(\d+[.,]\d+)/i;
 const REVIEW_COUNT_CLAIM = /(\d+)\s*(?:κριτικ\w*|reviews?|αξιολογήσ\w*|κριτικές)/i;
 const GREEK_CHAR = /[\u0370-\u03ff]/;
 
@@ -77,7 +79,7 @@ function sentences(text) {
  * named. "How to find the best photographer" is advice; "Aegean Photography is
  * the best photographer in Athens" is a claim about a specific vendor.
  */
-function superlativesNearVendor(caption, vendorNames) {
+export function superlativesNearVendor(caption, vendorNames) {
   const hits = [];
   for (const sentence of sentences(caption)) {
     const lower = sentence.toLowerCase();
@@ -93,7 +95,7 @@ function superlativesNearVendor(caption, vendorNames) {
   return hits;
 }
 
-function endorsementClaims(caption, vendorRefs) {
+export function endorsementClaims(caption, vendorRefs) {
   const hits = [];
   for (const pattern of ENDORSEMENT_PATTERNS) {
     const match = caption.match(pattern);
@@ -116,7 +118,7 @@ function endorsementClaims(caption, vendorRefs) {
 }
 
 /** Every rating number in the caption must belong to a vendor we named. */
-function ratingClaims(caption, vendorRefs) {
+export function ratingClaims(caption, vendorRefs) {
   const hits = [];
   const knownRatings = new Set(
     (vendorRefs || [])

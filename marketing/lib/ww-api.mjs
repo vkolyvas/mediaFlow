@@ -79,6 +79,7 @@ export function normaliseVendor(raw) {
     description: raw.description || '',
     logoUrl: raw.logoUrl || raw.logo_url || null,
     galleryImages: Array.isArray(raw.galleryImages) ? raw.galleryImages : Array.isArray(raw.gallery_images) ? raw.gallery_images : [],
+    services: Array.isArray(raw.services) ? raw.services : [],
     ratingAverage: rating.average ?? raw.ratingAverage ?? raw.rating_average ?? null,
     ratingCount: rating.count ?? raw.ratingCount ?? raw.rating_count ?? null,
     verified: Boolean(raw.verified),
