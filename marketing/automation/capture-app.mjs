@@ -44,7 +44,7 @@ const ROLES = {
       { name: 'budget', url: `/my-wedding/${WEDDING_ID}/budget`, scroll: 2 },
       { name: 'calendar', url: `/my-wedding/${WEDDING_ID}/calendar`, scroll: 1 },
       { name: 'timeline', url: `/my-wedding/${WEDDING_ID}/timeline`, scroll: 2 },
-      { name: 'vendors', url: `/my-wedding/${WEDDING_ID}/vendors`, scroll: 1 },
+      { name: 'vendors', url: '/vendors', scroll: 1 },
       { name: 'guests', url: `/my-wedding/${WEDDING_ID}/guests`, scroll: 2 },
       { name: 'seating', url: `/my-wedding/${WEDDING_ID}/seating-chart`, scroll: 1 },
       { name: 'financial', url: `/my-wedding/${WEDDING_ID}/financial`, scroll: 1 },
@@ -66,8 +66,9 @@ const ROLES = {
     screens: [
       { name: 'planner-home', url: '/planner', scroll: 2 },
       { name: 'planner-weddings', url: '/planner/weddings', scroll: 1 },
-      { name: 'planner-inquiries', url: '/planner/inquiries', scroll: 1 },
-      { name: 'planner-leads', url: '/planner/leads', scroll: 1 },
+      { name: 'planner-inquiries', url: '/planner/inbox', scroll: 1 },
+      { name: 'planner-leads', url: '/planner/inbox', click: 'Leads', scroll: 1 },
+      { name: 'planner-requests', url: '/planner/inbox', click: 'Vendor Requests', scroll: 1 },
       { name: 'planner-offers', url: '/planner/offers', scroll: 1 },
       { name: 'planner-contracts', url: '/planner/contracts', scroll: 1 },
       { name: 'planner-invoices', url: '/planner/invoices', scroll: 1 },
@@ -167,15 +168,19 @@ async function record(browser, storageState, screen) {
     // drawn itself is time the reel would spend on a blank screen.
     await page
       .waitForFunction(
-        () => {
-          const main = document.querySelector('main');
-          return !!main && main.innerText.trim().length > 40;
-        },
+        () => (document.body?.innerText || '').trim().length > 40,
         null,
-        { timeout: 60_000 },
+        { timeout: 30_000 },
       )
       .catch(() => {});
     loading = (Date.now() - started) / 1000;
+    // Some screens are tabs of one page, so the tab is pressed after the load
+    // and before the scrolls - the press belongs in the clip.
+    if (screen.click) {
+      // The tabs of the planner's CRM are tabs, not buttons.
+      await page.getByRole('tab', { name: screen.click }).first().click();
+      await page.waitForTimeout(1500);
+    }
     await page.waitForTimeout(800);
     for (let i = 0; i < screen.scroll; i += 1) {
       await page.mouse.wheel(0, 260);

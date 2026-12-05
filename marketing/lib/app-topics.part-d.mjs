@@ -57,10 +57,10 @@ export const TOPICS_D = [
     answerLine:
       'The right answer is A shared list where each enquiry is recorded! The record is what separates a practice from a busy person, because an enquiry that lives only in an inbox is answered late by somebody who has forgotten it.',
     demoLine:
-      'In WeddingWise the requests list holds every new enquiry awaiting review, and accepting one turns it into a lead, so the record is where the next person will find it.',
+      'In WeddingWise the CRM holds the enquiries, the requests and the leads in one place, so accepting one turns it into a lead and the record is where the next person will find it.',
     caption:
-      'Every enquiry needs a place and a record. Reply in the hour, establish the date, the budget and the shape of the help wanted before you quote anything, then write the answer down where the next person can find it - an enquiry that lives only in an inbox is one that gets answered two days late by someone who has forgotten everything.\n\nIn WeddingWise the requests list holds every new enquiry awaiting review, and accepting one turns it into a lead with the conversation attached.\n\nStart free at weddingwise.gr\nFull guide: https://weddingwise.gr/guides/professionals/handling-enquiries-professionally',
-    clips: ['planner-inquiries', 'planner-leads'],
+      'Every enquiry needs a place and a record. Reply in the hour, establish the date, the budget and the shape of the help wanted before you quote anything, then write the answer down where the next person can find it - an enquiry that lives only in an inbox is one that gets answered two days late by someone who has forgotten everything.\n\nIn WeddingWise the CRM holds the enquiries, the requests and the leads in one place, and accepting one turns it into a lead with the conversation attached.\n\nStart free at weddingwise.gr\nFull guide: https://weddingwise.gr/guides/professionals/handling-enquiries-professionally',
+    clips: ['planner-requests', 'planner-leads'],
     guide: '/guides/professionals/handling-enquiries-professionally',
   },
   {

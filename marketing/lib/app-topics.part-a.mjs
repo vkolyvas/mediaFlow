@@ -109,10 +109,10 @@ export const TOPICS_A = [
     answerLine:
       'The right answer is Once the venue is booked! The venue sets the hours, the rules and what every other supplier is quoting against.',
     demoLine:
-      'In WeddingWise you keep your vendors by category, so you see who is booked and which category is still empty.',
+      'In WeddingWise you browse the professionals by category and by place, so you see who is available on your date.',
     caption:
       'Start looking for the rest of your suppliers once the venue is signed, because the venue decides the hours, the rules and the noise.\n\n' +
-      'In WeddingWise your vendors sit by category, so you can see what is booked and what is missing.\n\n' +
+      'In WeddingWise you browse the professionals by category and by place, so you can see who is available on your date.\n\n' +
       'Start free at weddingwise.gr\n' +
       'Full guide: https://weddingwise.gr/guides/vendors/finding-wedding-vendors-in-greece',
     clips: ['vendors', 'checklist'],
@@ -126,10 +126,10 @@ export const TOPICS_A = [
     answerIndex: 1,
     answerLine:
       'The right answer is Compare what each quote includes! The hours, the travel, the delivery and the payment terms are what differ.',
-    demoLine: 'In WeddingWise you select two vendors in the same category and see them side by side.',
+    demoLine: 'In WeddingWise you see the professionals of a category with their prices and their areas, so you compare them before you write.',
     caption:
       'Two quotations are not comparable until the hours, the inclusions, the travel and the payment terms match. The cheapest one is usually the one that leaves something out.\n\n' +
-      'In WeddingWise you put two vendors of the same category side by side.\n\n' +
+      'In WeddingWise you see the professionals of a category with their prices and their areas, so you compare them before you write to anyone.\n\n' +
       'Start free at weddingwise.gr\n' +
       'Full guide: https://weddingwise.gr/guides/vendors/comparing-vendor-quotes',
     clips: ['vendors', 'financial'],
