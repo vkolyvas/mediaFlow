@@ -115,7 +115,7 @@ CREATE TABLE IF NOT EXISTS conversions (
 CREATE INDEX IF NOT EXISTS idx_conversions_campaign ON conversions(campaign_id);
 CREATE INDEX IF NOT EXISTS idx_conversions_type ON conversions(type);
 
--- A vendor short: the question, the four answers, the voice, the video.
+-- A vendor short: the questions, the answers, the voice, the video.
 CREATE TABLE IF NOT EXISTS shorts (
   id              TEXT PRIMARY KEY,
   vendor_slug     TEXT NOT NULL,
@@ -125,6 +125,7 @@ CREATE TABLE IF NOT EXISTS shorts (
   options         TEXT NOT NULL DEFAULT '[]',
   answer_index    INTEGER NOT NULL DEFAULT 0,
   explanation     TEXT NOT NULL DEFAULT '',
+  quizzes         TEXT NOT NULL DEFAULT '[]',
   scenes          TEXT NOT NULL DEFAULT '[]',
   state           TEXT NOT NULL DEFAULT 'DRAFT',
   media           TEXT NOT NULL DEFAULT '[]',
@@ -150,8 +151,21 @@ export function getDb() {
     db.exec('PRAGMA journal_mode = WAL;');
     db.exec('PRAGMA foreign_keys = ON;');
     db.exec(SCHEMA);
+    migrate(db);
   }
   return db;
+}
+
+/**
+ * Brings a database that was created before a column existed up to date.
+ * CREATE TABLE IF NOT EXISTS leaves an old table alone, so a new column has
+ * to be added to it by hand.
+ */
+function migrate(db) {
+  const columns = db.prepare('PRAGMA table_info(shorts)').all().map((c) => c.name);
+  if (columns.length && !columns.includes('quizzes')) {
+    db.exec("ALTER TABLE shorts ADD COLUMN quizzes TEXT NOT NULL DEFAULT '[]'");
+  }
 }
 
 export function closeDb() {
@@ -342,7 +356,7 @@ export function listPosts(filter = {}) {
 
 /* ---------------------------------------------------------------- shorts */
 
-const SHORT_JSON_FIELDS = ['options', 'scenes', 'media', 'vendor_snapshot'];
+const SHORT_JSON_FIELDS = ['options', 'quizzes', 'scenes', 'media', 'vendor_snapshot'];
 
 export function rowToShort(row) {
   if (!row) return null;
@@ -352,21 +366,28 @@ export function rowToShort(row) {
     if (camel !== key && short[camel] === undefined) short[camel] = value;
   }
   for (const field of SHORT_JSON_FIELDS) {
+    let parsed = null;
     try {
-      short[field] = JSON.parse(short[field] || 'null');
+      parsed = JSON.parse(short[field] || 'null');
     } catch {
-      short[field] = null;
+      parsed = null;
     }
+    short[field] = parsed;
+    // The camelCase alias holds the raw column value, so it has to be
+    // replaced too - otherwise the caller reads a JSON string, not an object.
+    const camel = camelize(field);
+    if (camel !== field) short[camel] = parsed;
   }
   return short;
 }
 
 export function insertShort(short) {
+  const quizzes = short.quizzes || [];
   run(
     `INSERT INTO shorts (
        id, vendor_slug, vendor_name, category_slug, question, options, answer_index,
-       explanation, scenes, state, media, duration, vendor_snapshot
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       explanation, quizzes, scenes, state, media, duration, vendor_snapshot
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       short.id,
       short.vendorSlug,
@@ -376,6 +397,7 @@ export function insertShort(short) {
       JSON.stringify(short.options || []),
       short.answerIndex ?? 0,
       short.explanation || '',
+      JSON.stringify(quizzes),
       JSON.stringify(short.scenes || []),
       short.state || 'DRAFT',
       JSON.stringify(short.media || []),

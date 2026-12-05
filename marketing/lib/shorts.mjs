@@ -19,9 +19,6 @@ import { superlativesNearVendor, endorsementClaims, ratingClaims } from './valid
 /** The letters the options are labelled with, in Greek. */
 export const OPTION_LABELS = ['Α', 'Β', 'Γ', 'Δ'];
 
-/** How the options are counted out loud. */
-const ORDINALS = ['Πρώτη', 'Δεύτερη', 'Τρίτη', 'Τέταρτη'];
-
 const GREEK_CHAR = /[\u0370-\u03ff]/;
 
 /** The question the viewer is asked, before the answers. */
@@ -111,6 +108,26 @@ Return JSON only, no prose, no code fence:
 }`;
 
 /**
+ * The one line on the vendor's card.
+ *
+ * It is written, not translated: the vendor's description in the database is
+ * in English and the reel is in Greek, and a translation would put the words
+ * in the vendor's mouth. It says what they do and where they work, and
+ * nothing else - a card is not the place for a claim.
+ */
+const CARD_PROMPT = `You write one sentence for a wedding vendor's card on a short video.
+
+You write in Greek. Every word of the output is Greek, except proper names and words that are genuinely used in English in Greece (wedding dress, drone).
+
+The sentence says what this vendor does and where they work, in plain Greek. It is about them, not about WeddingWise.
+
+Never write a superlative about a business ("the best", "κορυφαίο", "νούμερο 1"). Never write a rating, a review count, a price, or a number of clients - they are not known. Never imply a partnership with WeddingWise or that the vendor is endorsed by it.
+
+Under 14 words, one sentence, no quotation marks.
+
+Return JSON only: {"description": "the sentence"}`;
+
+/**
  * The data the model is allowed to use. Everything the question may be about
  * comes from the vendor's public profile - nothing is invented about them.
  */
@@ -129,14 +146,20 @@ function dataBlock(vendor, { roleLabel }) {
 /**
  * Asks the model for one quiz. The result is a proposal, not a verdict - it
  * goes through validateQuiz before anything is rendered.
+ *
+ * `asked` holds the questions already in the video, so the next one is on a
+ * different subject rather than a rewording of the first.
  */
-export async function generateQuiz(vendor, { roleLabel } = {}) {
+export async function generateQuiz(vendor, { roleLabel, asked = [] } = {}) {
   const prompt = [
     'Write one four-choices video for this wedding vendor.',
     '',
     'DATA',
     JSON.stringify(dataBlock(vendor, { roleLabel }), null, 2),
     '',
+    ...(asked.length
+      ? ['These questions are already in the video. Do not repeat them:', JSON.stringify(asked), '']
+      : []),
     'Write a question a couple planning a wedding would ask this vendor, four answers, the correct one, and why.',
     'Return JSON only.',
   ].join('\n');
@@ -145,9 +168,31 @@ export async function generateQuiz(vendor, { roleLabel } = {}) {
   return normaliseQuiz(quiz);
 }
 
-/** Coerces the model's answer into the shape the renderer expects. */
+/**
+ * The questions of one short. The reel carries three, so a vendor gets a
+ * handful of answers to look at rather than a single one.
+ */
+export async function generateQuizzes(vendor, { roleLabel, count = 3 } = {}) {
+  const quizzes = [];
+  const asked = [];
+  for (let i = 0; i < count; i += 1) {
+    const quiz = await generateQuiz(vendor, { roleLabel, asked });
+    quizzes.push(quiz);
+    asked.push(quiz.question);
+  }
+  return quizzes;
+}
+
+/**
+ * Coerces the model's answer into the shape the renderer expects.
+ *
+ * The model sometimes labels its own options ("Α. Μακιγιάζ νύφης") although
+ * the buttons carry the letter, so the label is taken off the text.
+ */
 export function normaliseQuiz(raw) {
-  const options = Array.isArray(raw?.options) ? raw.options.map((o) => String(o ?? '').trim()) : [];
+  const options = Array.isArray(raw?.options)
+    ? raw.options.map((o) => String(o ?? '').trim().replace(/^[Α-ΔA-D][.)]\s*/, ''))
+    : [];
   const answerIndex = Number(raw?.answerIndex);
   return {
     question: String(raw?.question ?? '').trim(),
@@ -218,58 +263,114 @@ export function validateQuiz(quiz, vendor, { roleLabel } = {}) {
 }
 
 /**
- * Builds the scenes of the video from a quiz and the vendor it is for.
+ * The same rules as a quiz, applied to the one line on the card: it is
+ * about the vendor, so a superlative next to their name is a claim.
+ */
+export function validateCard(text, vendor) {
+  const findings = [];
+  const add = (code, message) => findings.push({ level: 'error', code, message });
+
+  if (!text) add('missing_card', 'The card has no sentence.');
+  else {
+    if (!GREEK_CHAR.test(text)) add('not_greek', `The card is not in Greek: "${text}".`);
+    const vendorRefs = [
+      { businessName: vendor?.businessName || '', claimed: true, ratingAverage: vendor?.ratingAverage, ratingCount: vendor?.ratingCount },
+    ];
+    for (const hit of superlativesNearVendor(text, [vendor?.businessName || ''])) {
+      add('superlative_claim', hit);
+    }
+    for (const hit of endorsementClaims(text, vendorRefs)) add('endorsement_claim', hit);
+    for (const hit of ratingClaims(text, vendorRefs)) add('fabricated_rating', hit);
+  }
+  return { ok: findings.length === 0, findings };
+}
+
+/**
+ * The one line the vendor's card ends on.
+ *
+ * The vendor's own description in the database is written in English, and the
+ * reel is in Greek, so the line is written from the same facts rather than
+ * translated - a translation would put words in the vendor's mouth.
+ */
+export async function generateCard(vendor, { roleLabel } = {}) {
+  const prompt = [
+    'Write one Greek sentence for a wedding vendor\'s card on a short video.',
+    '',
+    'DATA',
+    JSON.stringify(dataBlock(vendor, { roleLabel }), null, 2),
+    '',
+    'The sentence says what this vendor does and where they work, in plain Greek.',
+    'It is about them, not about WeddingWise. It must not contain a superlative,',
+    'a rating, a price, a number of clients, or a partnership with WeddingWise.',
+    'Under 14 words.',
+    '',
+    'Return JSON only: {"description": "the sentence"}',
+  ].join('\n');
+
+  const raw = await generateJson(prompt, { system: CARD_PROMPT });
+  return String(raw?.description ?? '').trim();
+}
+
+/**
+ * Builds the scenes of the video from the quizzes and the vendor it is for.
+ *
+ * Each quiz is two frames: the question with its four answers as buttons on
+ * one screen, and the answer on the next. The reel closes on the vendor's
+ * card.
  *
  * The narration is derived here rather than asked for: the model writes the
  * question, the options and the explanation, and the words that are spoken are
  * assembled from them. That keeps the voice consistent and the numbers right.
  */
-export function buildScenes(quiz, vendor, { roleLabel = '', siteUrl = 'https://weddingwise.gr' } = {}) {
+export function buildScenes(quizzes, vendor, { roleLabel = '', siteUrl = 'https://weddingwise.gr' } = {}) {
   const name = vendor.businessName || '';
   const role = roleLabel || vendor.categoryName || vendor.categorySlug || '';
   const profileUrl = `${siteUrl}${vendor.url || ''}`;
 
-  const scenes = [
-    {
+  const scenes = [];
+  quizzes.forEach((quiz, round) => {
+    const buttons = quiz.options.map((text, index) => ({
+      label: OPTION_LABELS[index],
+      text,
+      correct: index === quiz.answerIndex,
+    }));
+
+    scenes.push({
       kind: 'question',
+      round: round + 1,
+      rounds: quizzes.length,
       kicker: QUESTION_KICKER,
       headline: quiz.question,
-      body: '',
+      options: buttons,
       caption: quiz.question,
-      voiceover: quiz.question,
-    },
-  ];
+      voiceover: `${quiz.question} ${quiz.options.join(', ')}.`,
+    });
 
-  quiz.options.forEach((text, index) => {
-    const spoken = `${ORDINALS[index]} επιλογή: ${text}.`;
+    const answerText = quiz.options[quiz.answerIndex] || '';
+    const answerLabel = OPTION_LABELS[quiz.answerIndex] || '';
+    // The explanation is the payoff, so it is printed large. The caption
+    // under it carries the answer, which the lit button already shows.
     scenes.push({
-      kind: 'option',
-      badge: OPTION_LABELS[index],
-      headline: text,
-      body: '',
-      caption: spoken,
-      voiceover: spoken,
+      kind: 'answer',
+      round: round + 1,
+      rounds: quizzes.length,
+      kicker: 'Η επιλογή μας',
+      headline: answerText ? `${answerLabel} — ${answerText}` : answerLabel,
+      body: quiz.explanation,
+      options: buttons,
+      caption: `Η επιλογή μας είναι ${answerText}.`,
+      voiceover: `Η επιλογή μας είναι ${answerText}. ${quiz.explanation}`,
     });
   });
 
-  const answerText = quiz.options[quiz.answerIndex] || '';
-  const answerLabel = OPTION_LABELS[quiz.answerIndex] || '';
   scenes.push({
-    kind: 'answer',
-    kicker: 'Η επιλογή μας',
-    headline: answerText ? `${answerLabel} — ${answerText}` : answerLabel,
-    body: quiz.explanation,
-    caption: `Η επιλογή μας είναι ${answerText}. ${quiz.explanation}`,
-    voiceover: `Η επιλογή μας είναι ${answerText}. ${quiz.explanation}`,
-  });
-
-  scenes.push({
-    kind: 'cta',
+    kind: 'vendor',
     headline: name,
     body: role,
+    description: vendor.description || '',
     link: profileUrl,
-    caption: `${name}. ${CTA}`,
-    voiceover: `${name}. ${CTA}`,
+    caption: `${name}. ${role}. ${CTA}`,
+    voiceover: `${name}. ${role}. ${CTA}`,
   });
 
   return scenes;
@@ -277,5 +378,7 @@ export function buildScenes(quiz, vendor, { roleLabel = '', siteUrl = 'https://w
 
 /** The on-screen text of a scene, as one string - what the rules are checked against. */
 export function sceneText(scene) {
-  return [scene.kicker, scene.headline, scene.body, scene.caption].filter(Boolean).join(' ');
+  return [scene.kicker, scene.headline, scene.body, scene.description, scene.caption]
+    .filter(Boolean)
+    .join(' ');
 }

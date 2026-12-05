@@ -4,7 +4,7 @@ import { useTempDb } from './helpers.mjs';
 
 useTempDb();
 
-const { validateQuiz, buildScenes, roleLabel, normaliseQuiz, assertShortTransition, SHORT_STATES } =
+const { validateQuiz, validateCard, buildScenes, roleLabel, normaliseQuiz, assertShortTransition, SHORT_STATES, CTA } =
   await import('../lib/shorts.mjs');
 const { insertShort, getShort, listShorts, updateShort, closeDb } = await import('../lib/db.mjs');
 
@@ -104,6 +104,23 @@ test('a rating the vendor does not have is rejected', () => {
   assert.ok(codes(result.findings).includes('fabricated_rating'));
 });
 
+test('the card line has to be in Greek', () => {
+  const result = validateCard('Wedding photography in Athens and the islands.', VENDOR);
+  assert.equal(result.ok, false);
+  assert.ok(codes(result.findings).includes('not_greek'));
+});
+
+test('a superlative on the card is a claim and is rejected', () => {
+  const result = validateCard('Η Aegean Photography είναι η καλύτερη φωτογράφος στην Αθήνα.', VENDOR);
+  assert.equal(result.ok, false);
+  assert.ok(codes(result.findings).includes('superlative_claim'));
+});
+
+test('a plain Greek card line passes', () => {
+  const result = validateCard('Φωτογράφιση γάμων στην Αθήνα και στα νησιά.', VENDOR);
+  assert.equal(result.ok, true, JSON.stringify(result.findings));
+});
+
 test('the model answer is coerced into the shape the renderer needs', () => {
   const quiz = normaliseQuiz({
     question: '  Ποια ώρα;  ',
@@ -117,32 +134,53 @@ test('the model answer is coerced into the shape the renderer needs', () => {
   assert.equal(normaliseQuiz({}).answerIndex, -1);
 });
 
-test('the video is the question, four options, the answer and the vendor card', () => {
-  const scenes = buildScenes(GOOD_QUIZ, VENDOR, { roleLabel: 'Φωτογράφοι γάμου' });
-  assert.equal(scenes.length, 7);
-  assert.equal(scenes[0].kind, 'question');
-  assert.equal(scenes[0].headline, GOOD_QUIZ.question);
-  assert.deepEqual(scenes.slice(1, 5).map((s) => s.badge), ['Α', 'Β', 'Γ', 'Δ']);
-  assert.deepEqual(scenes.slice(1, 5).map((s) => s.headline), GOOD_QUIZ.options);
-  assert.equal(scenes[5].kind, 'answer');
-  assert.match(scenes[5].headline, /^Γ — Golden hour$/);
-  assert.equal(scenes[5].body, GOOD_QUIZ.explanation);
-  assert.equal(scenes[6].kind, 'cta');
-  assert.equal(scenes[6].headline, VENDOR.businessName);
-  assert.match(scenes[6].link, /\/vendors\/aegean-photography$/);
+test('a letter the model wrote on its own option is taken off', () => {
+  const quiz = normaliseQuiz({
+    question: 'Ποιο;',
+    options: ['Α. Μακιγιάζ νύφης', 'Β) Μακιγιάζ αδελφών', 'Νύφης', 'Δ. Δοκιμαστικό'],
+    answerIndex: 0,
+    explanation: 'Το πρώτο.',
+  });
+  assert.deepEqual(quiz.options, ['Μακιγιάζ νύφης', 'Μακιγιάζ αδελφών', 'Νύφης', 'Δοκιμαστικό']);
 });
 
-test('every option is counted out loud in Greek', () => {
-  const scenes = buildScenes(GOOD_QUIZ, VENDOR);
-  assert.equal(scenes[1].voiceover, 'Πρώτη επιλογή: Πρωί.');
-  assert.equal(scenes[2].voiceover, 'Δεύτερη επιλογή: Μεσημέρι.');
-  assert.equal(scenes[3].voiceover, 'Τρίτη επιλογή: Golden hour.');
-  assert.equal(scenes[4].voiceover, 'Τέταρτη επιλογή: Μετά τη δύση.');
+test('each question is one frame with its four answers, and the answer comes next', () => {
+  const scenes = buildScenes([GOOD_QUIZ], VENDOR, { roleLabel: 'Φωτογράφοι γάμου' });
+  assert.equal(scenes.length, 3);
+  assert.equal(scenes[0].kind, 'question');
+  assert.equal(scenes[0].headline, GOOD_QUIZ.question);
+  assert.deepEqual(scenes[0].options.map((o) => o.label), ['Α', 'Β', 'Γ', 'Δ']);
+  assert.deepEqual(scenes[0].options.map((o) => o.text), GOOD_QUIZ.options);
+  assert.deepEqual(scenes[0].options.map((o) => o.correct), [false, false, true, false]);
+  assert.equal(scenes[1].kind, 'answer');
+  assert.match(scenes[1].headline, /^Γ — Golden hour$/);
+  assert.equal(scenes[1].body, GOOD_QUIZ.explanation);
+  assert.equal(scenes[2].kind, 'vendor');
+  assert.equal(scenes[2].headline, VENDOR.businessName);
+  assert.match(scenes[2].link, /\/vendors\/aegean-photography$/);
+});
+
+test('three questions make seven frames and close on the vendor', () => {
+  const scenes = buildScenes([GOOD_QUIZ, GOOD_QUIZ, GOOD_QUIZ], VENDOR);
+  assert.equal(scenes.length, 7);
+  assert.deepEqual(scenes.map((s) => s.kind), [
+    'question', 'answer', 'question', 'answer', 'question', 'answer', 'vendor',
+  ]);
+  assert.deepEqual(scenes.filter((s) => s.kind === 'question').map((s) => s.round), [1, 2, 3]);
+  assert.deepEqual(scenes.filter((s) => s.kind === 'question').map((s) => s.rounds), [3, 3, 3]);
+  assert.equal(scenes[6].kind, 'vendor');
 });
 
 test('the spoken answer names the answer the vendor would give', () => {
-  const scenes = buildScenes(GOOD_QUIZ, VENDOR);
-  assert.match(scenes[5].voiceover, /^Η επιλογή μας είναι Golden hour\./);
+  const scenes = buildScenes([GOOD_QUIZ], VENDOR);
+  assert.match(scenes[1].voiceover, /^Η επιλογή μας είναι Golden hour\./);
+});
+
+test('the vendor card carries the vendor name, the trade and the profile', () => {
+  const scenes = buildScenes([GOOD_QUIZ], VENDOR, { roleLabel: 'Φωτογράφοι γάμου' });
+  assert.equal(scenes[2].body, 'Φωτογράφοι γάμου');
+  assert.equal(scenes[2].description, VENDOR.description);
+  assert.equal(scenes[2].voiceover, `${VENDOR.businessName}. Φωτογράφοι γάμου. ${CTA}`);
 });
 
 test('the trade has a Greek name', () => {

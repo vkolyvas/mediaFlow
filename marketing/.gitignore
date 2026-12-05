@@ -10,6 +10,9 @@ out/
 assets/generated/
 assets/rendered/
 assets/shorts/
+assets/app-shorts/
+assets/app-shorts-en/
+assets/app-clips/
 
 # Regenerated on every run
 content/calendar.json

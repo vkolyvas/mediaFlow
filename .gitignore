@@ -26,3 +26,5 @@ out/
 # OS
 .DS_Store
 Thumbs.db
+# The brand mark for the reels - it stays on this machine, not in the repo
+logo.png

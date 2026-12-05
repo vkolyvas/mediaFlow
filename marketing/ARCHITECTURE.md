@@ -127,16 +127,43 @@ A second pipeline, and a separate one: a short is made for a **vendor**, who
 posts it on their own account. It does not go near Postiz and it never touches
 the calendar.
 
-The vendor's public profile goes in, and one Greek question with four answers
-comes out, narrated by Pocket TTS and drawn with the brand's own graphics.
-There is no photography, so nothing of the vendor's is republished. The
-narration is derived in code from the text the model wrote, and each scene
-lasts as long as its line takes to say, so the picture and the voice agree.
+The vendor's public profile goes in, and three Greek questions with four
+answers each come out, narrated by Pocket TTS and drawn with the brand's own
+graphics. There is no photography, so nothing of the vendor's is republished -
+the only picture in a short is the logo the vendor uploaded to their own
+profile, and the card ends the reel. The narration is derived in code from the
+text the model wrote, and each scene lasts as long as its line takes to say, so
+the picture and the voice agree.
 
 The quiz goes through the same rules as a caption - no superlatives about a
 business, no ratings, no invented partnership - and it lands in `RENDERED`.
 Because the answer is the vendor's opinion and not ours, only an approval
 turns it into something they may post, and the approval records who gave it.
+
+### 9. The app reels (`make-app-shorts.mjs`)
+
+A third pipeline, and the shortest one. A reel is for **our** account: a
+question a couple actually has, the answer, and then the part of the app that
+does the work. The hook, the question, the answer and the call to action are
+drawn as frames; the demonstration is a recording of the app; the logo holds
+the last three seconds.
+
+The topics are written down, not generated (`lib/app-topics.mjs`). A question
+about the budget has one right answer and it is not a matter of opinion, so
+there is nothing for a model to decide - and a topic names the recordings it
+shows, so the question and the screen are about the same thing.
+
+The clips are our own interface, which is the one place the product's own
+screens belong on the feed (the rules in `brand/visual-guidelines.md`). They are
+recorded from the app in the mobile view (`capture-app.mjs`), because a reel is
+watched on a phone and the desktop layout on camera reads like a website.
+Nothing here reaches Postiz: the reels are a format, not a scheduled post.
+
+The reels are made in two languages. The app is in English, so the recording of
+it serves both, and only the words change: the topics are in
+`lib/app-topics.mjs` and `lib/app-topics.en.mjs`, the words the frames share
+are in `lib/app-copy.mjs`, and the voice is the Greek fine-tune of Pocket TTS
+or its English model.
 
 ## The decisions, and why
 

@@ -30,12 +30,17 @@ function printShort(short) {
   console.log(`${short.id}`);
   console.log(`  vendor   ${short.vendorName} (${short.vendorSlug})`);
   console.log(`  state    ${short.state}`);
-  console.log(`  question ${short.question}`);
-  (short.options || []).forEach((option, index) => {
-    const mark = index === short.answerIndex ? ' <- the vendor would say this' : '';
-    console.log(`    ${OPTION_LABELS[index]} ${option}${mark}`);
+  const quizzes = short.quizzes && short.quizzes.length
+    ? short.quizzes
+    : [{ question: short.question, options: short.options, answerIndex: short.answerIndex, explanation: short.explanation }];
+  quizzes.forEach((quiz, round) => {
+    console.log(`  Q${round + 1}      ${quiz.question}`);
+    (quiz.options || []).forEach((option, index) => {
+      const mark = index === quiz.answerIndex ? ' <- the vendor would say this' : '';
+      console.log(`    ${OPTION_LABELS[index]} ${option}${mark}`);
+    });
+    console.log(`    because ${quiz.explanation}`);
   });
-  console.log(`  because  ${short.explanation}`);
   console.log(`  video    ${(short.media || []).map((m) => m.path).join(', ')}`);
   if (short.duration) console.log(`  length   ${short.duration.toFixed(1)}s`);
   if (short.approvedBy) console.log(`  approved by ${short.approvedBy} on ${short.approvedAt}`);

@@ -16,8 +16,10 @@ import path from 'node:path';
 import { PATHS, env } from '../lib/config.mjs';
 import { insertShort, closeDb } from '../lib/db.mjs';
 import {
-  generateQuiz,
+  generateQuizzes,
+  generateCard,
   validateQuiz,
+  validateCard,
   buildScenes,
   roleLabel,
   SHORT_STATES,
@@ -25,8 +27,14 @@ import {
   CTA,
 } from '../lib/shorts.mjs';
 import { speakAll } from '../lib/tts.mjs';
-import { renderFrames, assembleNarration, assembleVideo, durationOf } from '../lib/shorts-render.mjs';
-import { usesGradient } from '../lib/render.mjs';
+import {
+  renderFrames,
+  assembleNarration,
+  assembleVideo,
+  durationOf,
+  vendorLogo,
+  weddingWiseLogo,
+} from '../lib/shorts-render.mjs';
 import * as api from '../lib/ww-api.mjs';
 
 function parseArgs(argv) {
@@ -61,18 +69,15 @@ async function candidateVendors() {
 }
 
 /** The caption the vendor pastes under the video. */
-function buildCaption(quiz, vendor) {
-  const label = OPTION_LABELS[quiz.answerIndex] || '';
-  const answer = quiz.options[quiz.answerIndex] || '';
-  return [
-    quiz.question,
-    '',
-    `Η επιλογή μας: ${label} — ${answer}`,
-    '',
-    CTA,
-    `${env.wwSiteUrl}${vendor.url || ''}`,
-    '',
-  ].join('\n');
+function buildCaption(quizzes, vendor) {
+  const lines = [];
+  quizzes.forEach((quiz) => {
+    const label = OPTION_LABELS[quiz.answerIndex] || '';
+    const answer = quiz.options[quiz.answerIndex] || '';
+    lines.push(quiz.question, `Η επιλογή μας: ${label} — ${answer}`, '');
+  });
+  lines.push(CTA, `${env.wwSiteUrl}${vendor.url || ''}`, '');
+  return lines.join('\n');
 }
 
 /**
@@ -95,6 +100,22 @@ function buildMetadata(short, vendor) {
   };
 }
 
+/**
+ * The one line on the vendor's card.
+ *
+ * The vendor's own description in the database is in English, so it is
+ * written from the same facts in Greek rather than translated.
+ */
+async function cardLine(vendor, role) {
+  const text = await generateCard(vendor, { roleLabel: role });
+  const check = validateCard(text, vendor);
+  if (!check.ok) {
+    const detail = check.findings.map((f) => `${f.code}: ${f.message}`).join('; ');
+    throw new Error(`the card did not pass the rules - ${detail}`);
+  }
+  return text;
+}
+
 /** Makes one short, all the way to the finished video. */
 async function makeShort(vendor) {
   const id = `s_${vendor.slug}_${Date.now().toString(36)}`;
@@ -102,27 +123,35 @@ async function makeShort(vendor) {
   const dir = path.join(PATHS.assets, 'shorts', id);
 
   console.log(`\n${vendor.businessName} (${vendor.categorySlug || 'no category'})`);
-  console.log('  writing the question...');
-  const quiz = await generateQuiz(vendor, { roleLabel: role });
 
-  const check = validateQuiz(quiz, vendor, { roleLabel: role });
-  if (!check.ok) {
-    const detail = check.findings.map((f) => `${f.code}: ${f.message}`).join('; ');
-    throw new Error(`the quiz did not pass the rules - ${detail}`);
-  }
-  console.log(`  ${quiz.question}`);
-  quiz.options.forEach((option, index) => {
-    console.log(`    ${OPTION_LABELS[index]} ${option}`);
+  console.log('  writing the questions...');
+  const quizzes = await generateQuizzes(vendor, { roleLabel: role, count: 3 });
+  quizzes.forEach((quiz, round) => {
+    const check = validateQuiz(quiz, vendor, { roleLabel: role });
+    if (!check.ok) {
+      const detail = check.findings.map((f) => `${f.code}: ${f.message}`).join('; ');
+      throw new Error(`question ${round + 1} did not pass the rules - ${detail}`);
+    }
+    console.log(`    ${round + 1}. ${quiz.question}`);
+    quiz.options.forEach((option, index) => {
+      console.log(`       ${OPTION_LABELS[index]} ${option}`);
+    });
   });
 
-  const scenes = buildScenes(quiz, vendor, { roleLabel: role, siteUrl: env.wwSiteUrl });
+  console.log('  writing the card...');
+  const card = await cardLine(vendor, role);
+  console.log(`    ${card}`);
+
+  const vendorWithCard = { ...vendor, description: card };
+  const scenes = buildScenes(quizzes, vendorWithCard, { roleLabel: role, siteUrl: env.wwSiteUrl });
 
   console.log('  speaking...');
   const spoken = await speakAll(scenes.map((scene) => scene.voiceover), path.join(dir, 'audio'));
 
   console.log('  drawing the frames...');
-  const gradient = usesGradient({ id });
-  const frames = await renderFrames(scenes, spoken, path.join(dir, 'frames'), { gradient });
+  const logo = { ww: weddingWiseLogo(), vendor: await vendorLogo(vendor.logoUrl) };
+  if (!logo.vendor) console.log('    no logo on the listing - the card falls back to the initial');
+  const frames = await renderFrames(scenes, spoken, path.join(dir, 'frames'), { logo });
 
   console.log('  cutting the video...');
   const narration = await assembleNarration(spoken, frames, path.join(dir, 'narration.wav'));
@@ -133,21 +162,22 @@ async function makeShort(vendor) {
 
   const duration = await durationOf(mp4);
   const media = [
-    { path: path.join('shorts', id, 'short-9x16.mp4'), alt: quiz.question },
-    { path: path.join('shorts', id, 'cover.png'), alt: `${quiz.question} - cover` },
+    { path: path.join('shorts', id, 'short-9x16.mp4'), alt: quizzes[0].question },
+    { path: path.join('shorts', id, 'cover.png'), alt: `${quizzes[0].question} - cover` },
   ];
 
-  fs.writeFileSync(path.join(dir, 'caption.txt'), buildCaption(quiz, vendor));
+  fs.writeFileSync(path.join(dir, 'caption.txt'), buildCaption(quizzes, vendor));
 
   const short = {
     id,
     vendorSlug: vendor.slug,
     vendorName: vendor.businessName,
     categorySlug: vendor.categorySlug,
-    question: quiz.question,
-    options: quiz.options,
-    answerIndex: quiz.answerIndex,
-    explanation: quiz.explanation,
+    question: quizzes[0].question,
+    options: quizzes[0].options,
+    answerIndex: quizzes[0].answerIndex,
+    explanation: quizzes[0].explanation,
+    quizzes,
     scenes,
     state: SHORT_STATES.RENDERED,
     media,
