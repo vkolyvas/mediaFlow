@@ -17,7 +17,7 @@ import { PATHS } from '../lib/config.mjs';
 import { APP_TOPICS } from '../lib/app-topics.mjs';
 import { APP_TOPICS_EN } from '../lib/app-topics.en.mjs';
 import { COPY, LANGS } from '../lib/app-copy.mjs';
-import { speakAll } from '../lib/tts.mjs';
+import { speakAll, TTS } from '../lib/tts.mjs';
 import {
   renderAppFrames,
   assembleAppNarration,
@@ -83,13 +83,14 @@ async function demoSections(topic, wanted) {
   return sections;
 }
 
-async function makeReel(topic, copy, lang) {
+async function makeReel(topic, copy, lang, voice) {
   const dir = path.join(PATHS.assets, lang === 'el' ? 'app-shorts' : `app-shorts-${lang}`, topic.id);
   console.log(`\n${topic.id}`);
   console.log(`  ${topic.question}`);
+  if (voice) console.log(`  voice: ${voice}`);
 
   console.log('  speaking...');
-  const spoken = await speakAll(linesFor(topic, copy), path.join(dir, 'audio'), { lang });
+  const spoken = await speakAll(linesFor(topic, copy), path.join(dir, 'audio'), { lang, voice });
 
   // A section lasts as long as its section, unless the voice needs longer.
   const grow = (target, line) => Math.max(target, (line?.seconds || 0) + 0.4);
@@ -167,8 +168,15 @@ async function main() {
   if (!fs.existsSync(LOGO_FILE)) console.log(`No logo at ${LOGO_FILE} - the frames use the wordmark.`);
 
   for (const topic of targets) {
+    // Every video of the series gets its own voice, so fifty reels do not read
+    // as one machine. The voice follows the place of the topic in the series,
+    // so a reel is the same whether it is made alone or with the rest.
+    const voice =
+      lang === 'en'
+        ? TTS.en.voices[topics.indexOf(topic) % TTS.en.voices.length]
+        : undefined;
     try {
-      await makeReel(topic, copy, lang);
+      await makeReel(topic, copy, lang, voice);
     } catch (err) {
       console.error(`  FAILED: ${err.message}`);
     }

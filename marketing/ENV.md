@@ -48,6 +48,10 @@ it. Copy `marketing/.env.example` to `marketing/.env` and fill it in.
 | `POCKET_TTS_BIN` | for `shorts` | `pocket-tts` | The binary, from `pip install pocket-tts`. It must be on `PATH`. |
 | `POCKET_TTS_CONFIG` | no | `hf://myned-ai/pocket-tts-greek/greek.yaml` | The Greek model. Fetched from Hugging Face on the first run and cached in `~/.cache/huggingface` (about 420 MB). |
 | `POCKET_TTS_VOICE` | no | `hf://myned-ai/pocket-tts-greek/voices/katerina.wav` | The voice every short is spoken by. The model ships eight. |
+| `POCKET_TTS_LANGUAGE_EN` | no | `english` | The English model of the same package, used by the app reels. |
+| `POCKET_TTS_VOICE_EN` | no | `alba` | The English voice, when a reel does not pick one of its own. |
+| `POCKET_TTS_VOICES_EN` | no | `alba,anna,mary,jane,eve,jean,paul,michael` | The voices the English series rotates through, one per reel. |
+| `POCKET_TTS_URL` | no | - | A resident `pocket-tts serve`. With it the model is loaded once instead of once per line. |
 
 The Greek question mark has to survive into the text - the model was trained
 with it, and a plain `?` is read as a pause.

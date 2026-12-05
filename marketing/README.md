@@ -193,16 +193,33 @@ brand's own graphics; the only video in a reel is our own interface, which is
 the one place our interface belongs on the feed. The logo comes from
 `logo.png` in the repository root.
 
-The English reels are the same eight questions - the app is in English, so the
-recording of it needs no translation. Their topics are in
-`lib/app-topics.en.mjs`, the words the frames share are in `lib/app-copy.mjs`,
-and the voice is the English model of Pocket TTS.
+The English reels are the fifty of the series, in five files -
+`lib/app-topics.part-a.mjs` (the organisation from the start), `b` (the guests
+and the day), `c` (the style), `d` (the planners) and `e` (the vendors). The app
+is in English, so the recording of it needs no translation: only the words and
+the voice change. Every topic also names the guide its answer comes from, and
+that guide is the last line of the caption - the reel sends the traffic to the
+page that backs it. The words the frames share are in `lib/app-copy.mjs`, and
+the voice is the English model of Pocket TTS - a different one for every reel,
+so fifty videos do not read as one machine.
+
+The voice is Pocket TTS, and for a series the model is kept resident:
+
+```bash
+pocket-tts serve --language english --default-voice alba --port 8977 &
+POCKET_TTS_URL=http://localhost:8977 npm run shorts:app -- --lang en --all
+```
+
+Without `POCKET_TTS_URL` the CLI speaks one line at a time and loads the model
+for every line, which is four times slower.
 
 The recordings of the app are made by `automation/capture-app.mjs`, which opens
-the demo build in a phone-sized window (430x932) and writes one clip per screen
-into `assets/app-clips/`. It signs in through the API, hides the cookie bar and
-the setup widget, and cuts the time the page took to load off the front of
-every clip. `node automation/capture-app.mjs <screen>` records one screen only.
+the app in a phone-sized window (430x932) and writes one clip per screen into
+`assets/app-clips/`. It signs in through the sign-in form on production, with
+the seeded demo accounts - the couple, the planner and the vendor - hides the
+cookie bar and the setup widget, and cuts the time the page took to load off
+the front of every clip. `node automation/capture-app.mjs <role> <screen>`
+records one screen only.
 
 ## The state machine
 

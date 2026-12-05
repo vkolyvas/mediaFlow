@@ -43,17 +43,23 @@ test('a reel is about fifty seconds', () => {
   assert.ok(total >= 45 && total <= 60, `the reel is ${total}s`);
 });
 
-test('the English reels are the same eight questions', () => {
-  assert.deepEqual(
-    APP_TOPICS_EN.map((topic) => topic.id),
-    APP_TOPICS.map((topic) => topic.id),
-  );
+test('the English series is fifty questions, each with its own guide', () => {
+  assert.equal(APP_TOPICS_EN.length, 50);
+  const ids = new Set();
   for (const topic of APP_TOPICS_EN) {
+    assert.ok(!ids.has(topic.id), `duplicate id ${topic.id}`);
+    ids.add(topic.id);
     assert.equal(topic.options.length, 3, topic.id);
     assert.ok(topic.answerIndex >= 0 && topic.answerIndex < 3, topic.id);
     for (const field of ['hook', 'question', 'answerLine', 'demoLine', 'caption']) {
       assert.ok(topic[field] && topic[field].length > 10, `${topic.id}.${field}`);
     }
+    assert.ok(topic.clips.length > 0, topic.id);
+    // The answer the voice says is the answer the frame lights up.
+    assert.ok(topic.answerLine.includes(topic.options[topic.answerIndex]), topic.id);
+    // The caption sends the traffic to the guide the answer came from.
+    assert.ok(topic.guide.startsWith('/guides/'), topic.id);
+    assert.ok(topic.caption.includes(`https://weddingwise.gr${topic.guide}`), topic.id);
   }
 });
 

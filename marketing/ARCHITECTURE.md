@@ -151,12 +151,16 @@ the last three seconds.
 The topics are written down, not generated (`lib/app-topics.mjs`). A question
 about the budget has one right answer and it is not a matter of opinion, so
 there is nothing for a model to decide - and a topic names the recordings it
-shows, so the question and the screen are about the same thing.
+shows, so the question and the screen are about the same thing. Every topic
+also names the guide its answer comes from, and that guide is the last line of
+the caption, so the reel sends the traffic to the page that backs it.
 
 The clips are our own interface, which is the one place the product's own
 screens belong on the feed (the rules in `brand/visual-guidelines.md`). They are
 recorded from the app in the mobile view (`capture-app.mjs`), because a reel is
-watched on a phone and the desktop layout on camera reads like a website.
+watched on a phone and the desktop layout on camera reads like a website. The
+recordings are made on production, with the seeded demo accounts - the couple,
+the planner and the vendor - so the screens carry real data.
 Nothing here reaches Postiz: the reels are a format, not a scheduled post.
 
 The reels are made in two languages. The app is in English, so the recording of
@@ -164,6 +168,13 @@ it serves both, and only the words change: the topics are in
 `lib/app-topics.mjs` and `lib/app-topics.en.mjs`, the words the frames share
 are in `lib/app-copy.mjs`, and the voice is the Greek fine-tune of Pocket TTS
 or its English model.
+
+The English set is the fifty of the series, in five files
+(`lib/app-topics.part-a.mjs` to `part-e.mjs`): the organisation from the start,
+the guests and the day, the style, the planners and the vendors. Each section
+points at the recordings of the audience it is about, so the planner questions
+are answered by the planner screens and the vendor questions by the vendor
+screens.
 
 ## The decisions, and why
 
